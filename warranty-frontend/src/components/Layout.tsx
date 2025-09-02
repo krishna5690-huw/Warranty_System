@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useWallet } from '../contexts/WalletContext';
 import WalletConnection from './WalletConnection';
@@ -10,14 +10,8 @@ interface LayoutProps {
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isConnected, userRole, isLoading } = useWallet();
+  const { isConnected, userRole, isLoading, error } = useWallet();
   const [collapsed, setCollapsed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Debug logging
-  useEffect(() => {
-    console.log('Layout render:', { isConnected, userRole, isLoading, pathname: location.pathname });
-  }, [isConnected, userRole, isLoading, location.pathname]);
 
   const menuItems = [
     { key: '/', label: 'Dashboard', roles: ['customer', 'company', 'seller', 'service_center', 'admin'] },
@@ -32,54 +26,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const filteredMenuItems = menuItems.filter(item => 
     !userRole || item.roles.includes(userRole)
   );
-
-  // Error handling
-  if (error) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white',
-        padding: '24px',
-        textAlign: 'center'
-      }}>
-        <div style={{
-          background: 'rgba(255,255,255,0.1)',
-          padding: '48px',
-          borderRadius: '20px',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255,255,255,0.2)',
-          maxWidth: '600px'
-        }}>
-          <div style={{ fontSize: '64px', marginBottom: '24px' }}>⚠️</div>
-          <h1 style={{ marginBottom: '16px', fontSize: '28px' }}>
-            Layout Error
-          </h1>
-          <p style={{ marginBottom: '24px', opacity: 0.9, lineHeight: '1.6' }}>
-            {error}
-          </p>
-          <button
-            onClick={() => setError(null)}
-            style={{
-              background: 'rgba(255,255,255,0.2)',
-              color: 'white',
-              border: '1px solid rgba(255,255,255,0.3)',
-              padding: '12px 24px',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontSize: '16px',
-              transition: 'all 0.3s'
-            }}
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex' }}>
@@ -175,6 +121,35 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           
           <WalletConnection />
         </div>
+
+        {/* Error Display */}
+        {error && (
+          <div style={{
+            background: '#fff2f0',
+            border: '1px solid #ffccc7',
+            padding: '12px 24px',
+            color: '#cf1322',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between'
+          }}>
+            <span>⚠️ {error}</span>
+            <button
+              onClick={() => window.location.reload()}
+              style={{
+                background: '#cf1322',
+                color: 'white',
+                border: 'none',
+                padding: '4px 8px',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                fontSize: '12px'
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Content Area */}
         <div style={{ 

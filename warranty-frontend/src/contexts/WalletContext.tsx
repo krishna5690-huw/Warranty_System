@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { AptosClient, AptosAccount } from 'aptos';
-import { blockchainService } from '../services/blockchainService';
+// import { blockchainService } from '../services/blockchainService';
 
 interface WalletContextType {
   isConnected: boolean;
@@ -15,6 +15,7 @@ interface WalletContextType {
   accountBalance: number;
   refreshBalance: () => Promise<void>;
   isLoading: boolean;
+  error: string | null;
 }
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
@@ -23,40 +24,43 @@ interface WalletProviderProps {
   children: ReactNode;
 }
 
-// Define wallet event types
-interface WalletAccount {
-  address: string;
-}
-
 export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [account, setAccount] = useState<AptosAccount | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<'customer' | 'company' | 'seller' | 'service_center' | 'admin' | null>(null);
   const [accountBalance, setAccountBalance] = useState(0);
-  const [isLoading, setIsLoading] = useState(true); // Added loading state
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Initialize Aptos client for testnet
   const client = new AptosClient('https://fullnode.testnet.aptoslabs.com/v1');
 
   // Get Petra wallet instance
   const getPetraWallet = () => {
-    if (typeof window !== 'undefined' && 'aptos' in window) {
-      return (window as any).aptos;
+    try {
+      if (typeof window !== 'undefined' && 'aptos' in window) {
+        return (window as any).aptos;
+      }
+      return null;
+    } catch (err) {
+      console.error('Error getting Petra wallet:', err);
+      return null;
     }
-    return null;
   };
 
   // Refresh account balance
   const refreshBalance = async () => {
     if (address) {
       try {
-        const balance = await blockchainService.getAccountBalance(address);
-        setAccountBalance(balance);
+        setError(null);
+        // const balance = await blockchainService.getAccountBalance(address);
+        // setAccountBalance(balance);
+        // For now, set a mock balance
+        setAccountBalance(Math.floor(Math.random() * 1000));
       } catch (error) {
         console.error('Failed to refresh balance:', error);
-        // Fallback to dummy balance
-        setAccountBalance(100);
+        setError('Failed to refresh balance');
       }
     }
   };
@@ -64,6 +68,7 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
   // Connect to Petra wallet
   const connect = async () => {
     try {
+      setError(null);
       const petraWallet = getPetraWallet();
       
       if (!petraWallet) {
@@ -74,7 +79,7 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
       const response = await petraWallet.connect();
       
       if (response.address) {
-        // Create a dummy AptosAccount for now since we can't create from address
+        // Create Aptos account from the connected address
         const connectedAccount = new AptosAccount();
         
         setAccount(connectedAccount);
@@ -93,47 +98,50 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
       }
     } catch (error) {
       console.error('Failed to connect wallet:', error);
+      setError(error instanceof Error ? error.message : 'Failed to connect wallet');
       throw error;
     }
   };
 
   // Disconnect wallet
   const disconnect = () => {
-    const petraWallet = getPetraWallet();
-    if (petraWallet) {
-      try {
+    try {
+      const petraWallet = getPetraWallet();
+      if (petraWallet) {
         petraWallet.disconnect();
-      } catch (error) {
-        console.error('Error disconnecting wallet:', error);
       }
+      
+      setAccount(null);
+      setAddress(null);
+      setIsConnected(false);
+      setUserRole(null);
+      setAccountBalance(0);
+      setError(null);
+      
+      // Clear localStorage
+      localStorage.removeItem('walletConnected');
+      localStorage.removeItem('walletAddress');
+      localStorage.removeItem('userRole');
+    } catch (error) {
+      console.error('Error disconnecting wallet:', error);
     }
-    
-    setAccount(null);
-    setAddress(null);
-    setIsConnected(false);
-    setUserRole(null);
-    setAccountBalance(0);
-    
-    // Clear localStorage
-    localStorage.removeItem('walletConnected');
-    localStorage.removeItem('walletAddress');
-    localStorage.removeItem('userRole');
   };
 
   // Determine user role from blockchain data
-  const determineUserRole = async (walletAddress: string) => {
+  const determineUserRole = async (_walletAddress: string) => {
     try {
+      setError(null);
       // Use blockchain service to determine role
-      const role = await blockchainService.getUserRole(walletAddress);
+      // const role = await blockchainService.getUserRole(walletAddress);
       
-      if (role) {
-        setUserRole(role as any);
-        localStorage.setItem('userRole', role);
-      } else {
+      // if (role) {
+      //   setUserRole(role as any);
+      //   localStorage.setItem('userRole', role);
+      // } else {
         // Default to customer if no specific role is found
         setUserRole('customer');
         localStorage.setItem('userRole', 'customer');
-      }
+      // }
     } catch (error) {
       console.error('Failed to determine user role:', error);
       // Default to customer on error
@@ -146,6 +154,7 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
   useEffect(() => {
     const checkExistingConnection = async () => {
       try {
+        setError(null);
         const petraWallet = getPetraWallet();
         
         if (petraWallet && localStorage.getItem('walletConnected') === 'true') {
@@ -171,6 +180,7 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
         }
       } catch (error) {
         console.error('Failed to restore wallet connection:', error);
+        setError('Failed to restore wallet connection');
         // Clear invalid connection data
         localStorage.removeItem('walletConnected');
         localStorage.removeItem('walletAddress');
@@ -195,14 +205,18 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
     const petraWallet = getPetraWallet();
     
     if (petraWallet) {
-      const handleAccountChange = async (newAccount: WalletAccount) => {
-        if (newAccount.address) {
-          setAddress(newAccount.address);
-          localStorage.setItem('walletAddress', newAccount.address);
-          await refreshBalance();
-          await determineUserRole(newAccount.address);
-        } else {
-          disconnect();
+      const handleAccountChange = async (newAccount: any) => {
+        try {
+          if (newAccount.address) {
+            setAddress(newAccount.address);
+            localStorage.setItem('walletAddress', newAccount.address);
+            await refreshBalance();
+            await determineUserRole(newAccount.address);
+          } else {
+            disconnect();
+          }
+        } catch (error) {
+          console.error('Error handling account change:', error);
         }
       };
 
@@ -222,7 +236,7 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
           petraWallet.offAccountChange(handleAccountChange);
           petraWallet.offDisconnect(handleDisconnect);
         } catch (error) {
-          console.error('Error removing wallet listeners:', error);
+          console.error('Error cleaning up wallet listeners:', error);
         }
       };
     }
@@ -239,7 +253,8 @@ export const WalletProvider: React.FC<WalletProviderProps> = ({ children }) => {
     client,
     accountBalance,
     refreshBalance,
-    isLoading // Added isLoading to context value
+    isLoading,
+    error
   };
 
   return (

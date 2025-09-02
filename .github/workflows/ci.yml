@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+        cache-dependency-path: warranty-frontend/package-lock.json
+    
+    - name: Install dependencies
+      run: |
+        cd warranty-frontend
+        npm ci
+    
+    - name: Run linting
+      run: |
+        cd warranty-frontend
+        npm run lint
+    
+    - name: Build project
+      run: |
+        cd warranty-frontend
+        npm run build
+    
+    - name: Run tests
+      run: |
+        cd warranty-frontend
+        npm test --if-present
+
+  smart-contract-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Install Aptos CLI
+      run: |
+        curl -fsSL "https://aptos.dev/scripts/install_cli.py" | python3
+    
+    - name: Test Move contracts
+      run: |
+        aptos move test

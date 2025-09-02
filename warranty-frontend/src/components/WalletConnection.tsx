@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useWallet } from '../contexts/WalletContext';
 
 const WalletConnection: React.FC = () => {
@@ -7,22 +7,14 @@ const WalletConnection: React.FC = () => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Debug logging
-  useEffect(() => {
-    console.log('WalletConnection render:', { isConnected, address, userRole });
-  }, [isConnected, address, userRole]);
-
   const handleConnect = async () => {
-    console.log('Attempting to connect wallet...');
     setIsConnecting(true);
     setError(null);
     
     try {
       await connect();
       setShowConnectModal(false);
-      console.log('Wallet connected successfully');
     } catch (err: any) {
-      console.error('Wallet connection failed:', err);
       setError(err.message || 'Failed to connect wallet');
     } finally {
       setIsConnecting(false);
@@ -30,7 +22,6 @@ const WalletConnection: React.FC = () => {
   };
 
   const handleDisconnect = () => {
-    console.log('Disconnecting wallet...');
     disconnect();
   };
 
@@ -57,7 +48,6 @@ const WalletConnection: React.FC = () => {
   };
 
   const shortenAddress = (addr: string) => {
-    if (!addr) return '';
     return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
   };
 
@@ -81,7 +71,7 @@ const WalletConnection: React.FC = () => {
         
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
           <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.9)' }}>
-            {shortenAddress(address || '')}
+            {shortenAddress(address!)}
           </span>
           {userRole && (
             <span style={{ 
